@@ -1,0 +1,26 @@
+{
+    "name": "absensi-face-recognition",
+    "version": "2.0.0",
+    "description": "Aplikasi Absensi Karyawan dengan Face Recognition menggunakan TensorFlow.js",
+    "main": "index.html",
+    "scripts": {
+        "start": "python -m http.server 8080",
+        "dev": "python -m http.server 8080"
+    },
+    "keywords": [
+        "face-recognition",
+        "attendance",
+        "absensi",
+        "tensorflow",
+        "blazeface",
+        "javascript"
+    ],
+    "author": "PT. Jidan",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/yourusername/absensi-face-recognition.git"
+    },
+    "dependencies": {},
+    "devDependencies": {}
+}

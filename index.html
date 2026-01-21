@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Absensi Face Recognition - PT. Jidan</title>
+    <meta name="description"
+        content="Sistem absensi karyawan menggunakan Face Recognition dengan deteksi lokasi dan waktu otomatis">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Face Detection Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.11.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7"></script>
+
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- Login Page -->
+    <div id="loginPage" class="page active">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-header">
+                    <div class="logo-circle">
+                        <i class="fas fa-camera"></i>
+                    </div>
+                    <h1>Absensi Face Recognition</h1>
+                    <p>Sistem Absensi Karyawan</p>
+                </div>
+
+                <div class="login-tabs">
+                    <button class="tab-btn active" onclick="switchLoginTab('employee')">
+                        <i class="fas fa-user"></i> Karyawan
+                    </button>
+                    <button class="tab-btn" onclick="switchLoginTab('admin')">
+                        <i class="fas fa-user-shield"></i> Admin
+                    </button>
+                </div>
+
+                <!-- Employee Login -->
+                <div id="employeeLogin" class="login-form active">
+                    <h2>Login Karyawan</h2>
+                    <p class="form-subtitle">Ambil foto wajah untuk absensi</p>
+                    <button class="btn btn-primary btn-large" onclick="showPage('scanPage')">
+                        <i class="fas fa-camera"></i> Mulai Absensi
+                    </button>
+                </div>
+
+                <!-- Admin Login -->
+                <div id="adminLogin" class="login-form">
+                    <h2>Login Admin</h2>
+                    <form onsubmit="handleAdminLogin(event)">
+                        <div class="form-group">
+                            <label for="adminUsername">
+                                <i class="fas fa-user"></i> Username
+                            </label>
+                            <input type="text" id="adminUsername" placeholder="Masukkan username" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="adminPassword">
+                                <i class="fas fa-lock"></i> Password
+                            </label>
+                            <input type="password" id="adminPassword" placeholder="Masukkan password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-large">
+                            <i class="fas fa-sign-in-alt"></i> Login
+                        </button>
+                    </form>
+                    <p class="hint-text">Default: admin / admin123</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Face Recognition Page -->
+    <div id="scanPage" class="page">
+        <div class="navbar">
+            <button class="btn-icon" onclick="stopCamera(); showPage('loginPage')">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+            <h2>Absensi Face Recognition</h2>
+            <div></div>
+        </div>
+
+        <div class="container">
+            <div class="scan-container">
+                <div class="scan-card">
+                    <div class="camera-container">
+                        <video id="cameraVideo" autoplay playsinline></video>
+                        <canvas id="cameraCanvas" style="display: none;"></canvas>
+                        <div id="faceDetectionOverlay"></div>
+                    </div>
+                    <div class="camera-controls">
+                        <button class="btn btn-primary btn-large" onclick="capturePhoto()">
+                            <i class="fas fa-camera"></i> Ambil Foto
+                        </button>
+                    </div>
+                    <div class="scan-info" id="scanInfo">
+                        <i class="fas fa-camera scan-icon"></i>
+                        <p>Posisikan wajah Anda di depan kamera</p>
+                        <p id="faceDetectionStatus" style="font-size: 0.9rem; color: var(--gray);"></p>
+                    </div>
+                </div>
+
+                <div class="info-cards">
+                    <div class="info-card">
+                        <i class="fas fa-clock"></i>
+                        <div>
+                            <span class="label">Waktu</span>
+                            <span class="value" id="currentTime">--:--:--</span>
+                        </div>
+                    </div>
+                    <div class="info-card">
+                        <i class="fas fa-calendar"></i>
+                        <div>
+                            <span class="label">Tanggal</span>
+                            <span class="value" id="currentDate">-- --- ----</span>
+                        </div>
+                    </div>
+                    <div class="info-card">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <div>
+                            <span class="label">Lokasi</span>
+                            <span class="value" id="currentLocation">Mendeteksi...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="adminPage" class="page">
+        <div class="navbar">
+            <h2>Dashboard Admin</h2>
+            <button class="btn btn-danger" onclick="logout()">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </button>
+        </div>
+
+        <div class="container">
+            <div class="dashboard-stats">
+                <div class="stat-card">
+                    <div class="stat-icon blue">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">Total Karyawan</span>
+                        <span class="stat-value" id="totalEmployees">0</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon green">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">Hadir Hari Ini</span>
+                        <span class="stat-value" id="todayAttendance">0</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon purple">
+                        <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">Total Absensi</span>
+                        <span class="stat-value" id="totalAttendance">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-tabs">
+                <button class="tab-btn active" onclick="switchAdminTab('employees')">
+                    <i class="fas fa-users"></i> Daftar Karyawan
+                </button>
+                <button class="tab-btn" onclick="switchAdminTab('attendance')">
+                    <i class="fas fa-clipboard-list"></i> Riwayat Absensi
+                </button>
+                <button class="tab-btn" onclick="switchAdminTab('photo-gallery')">
+                    <i class="fas fa-images"></i> Galeri Foto
+                </button>
+            </div>
+
+            <!-- Employees Tab -->
+            <div id="employeesTab" class="tab-content active">
+                <div class="section-header">
+                    <h3>Daftar Karyawan</h3>
+                    <button class="btn btn-primary" onclick="showAddEmployeeModal()">
+                        <i class="fas fa-plus"></i> Tambah Karyawan
+                    </button>
+                </div>
+
+                <div class="table-container">
+                    <table id="employeesTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nama</th>
+                                <th>Jabatan</th>
+                                <th>Email</th>
+                                <th>Telepon</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="employeesTableBody">
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Attendance Tab -->
+            <div id="attendanceTab" class="tab-content">
+                <div class="section-header">
+                    <h3>Riwayat Absensi</h3>
+                    <div class="header-actions">
+                        <input type="date" id="filterDate" class="form-control" onchange="filterAttendance()">
+                        <button class="btn btn-success" onclick="exportToExcel()">
+                            <i class="fas fa-file-excel"></i> Export Excel
+                        </button>
+                        <button class="btn btn-primary" onclick="downloadBackup()">
+                            <i class="fas fa-download"></i> Backup Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="attendanceTable">
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>Waktu</th>
+                                <th>ID Karyawan</th>
+                                <th>Nama</th>
+                                <th>Lokasi</th>
+                                <th>Koordinat</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendanceTableBody">
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Photo Gallery Tab -->
+            <div id="qrGeneratorTab" class="tab-content">
+                <div class="section-header">
+                    <h3>Galeri Foto Karyawan</h3>
+                </div>
+
+                <div class="photo-gallery-container">
+                    <div class="photo-form-card">
+                        <h4>Pilih Karyawan</h4>
+                        <select id="employeeSelect" class="form-control" onchange="loadEmployeePhotos()">
+                            <option value="">-- Pilih Karyawan --</option>
+                        </select>
+
+                        <div id="employeePhotoInfo" class="employee-photo-info" style="display: none;">
+                            <h4>Foto Referensi</h4>
+                            <div id="referencePhoto" class="reference-photo">
+                                <p class="placeholder-text">Belum ada foto referensi</p>
+                            </div>
+                        </div>
+
+                        <div id="attendancePhotos" class="attendance-photos" style="display: none;">
+                            <h4>Foto Absensi</h4>
+                            <div id="photoGallery" class="photo-gallery-grid">
+                                <p class="placeholder-text">Belum ada foto absensi</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Employee Modal -->
+    <div id="addEmployeeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Tambah Karyawan Baru</h3>
+                <button class="btn-close" onclick="closeAddEmployeeModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form onsubmit="handleAddEmployee(event)">
+                <div class="form-group">
+                    <label for="empId">ID Karyawan</label>
+                    <input type="text" id="empId" placeholder="Contoh: EMP001" required>
+                </div>
+                <div class="form-group">
+                    <label for="empName">Nama Lengkap</label>
+                    <input type="text" id="empName" placeholder="Contoh: John Doe" required>
+                </div>
+                <div class="form-group">
+                    <label for="empPosition">Jabatan</label>
+                    <input type="text" id="empPosition" placeholder="Contoh: Staff IT" required>
+                </div>
+                <div class="form-group">
+                    <label for="empEmail">Email</label>
+                    <input type="email" id="empEmail" placeholder="Contoh: john@company.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="empPhone">Telepon</label>
+                    <input type="tel" id="empPhone" placeholder="Contoh: 081234567890" required>
+                </div>
+                <div class="form-group">
+                    <label for="empPhoto">Foto Referensi (Opsional)</label>
+                    <input type="file" id="empPhoto" accept="image/*" onchange="previewEmployeePhoto(event)">
+                    <div id="photoPreview" class="photo-preview" style="display: none;">
+                        <img id="photoPreviewImg" src="" alt="Preview">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeAddEmployeeModal()">Batal</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="successModal" class="modal">
+        <div class="modal-content success-modal">
+            <div class="success-icon">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <h3 id="successTitle">Absensi Berhasil!</h3>
+            <div id="successMessage" class="success-details"></div>
+            <button class="btn btn-primary" onclick="closeSuccessModal()">OK</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
